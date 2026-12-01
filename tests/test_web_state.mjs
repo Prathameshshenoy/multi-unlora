@@ -85,6 +85,11 @@ test('refresh keeps the two current examples when the API has older presets',asy
   assert.equal(app.nodes.get('prompt').value,'What happens if birds eat uncooked rice?');
   app.nodes.get('examples').children[1].events.click();
   assert.equal(app.nodes.get('brief-answers').checked,false);
+  assert.equal(app.nodes.get('example-note').hidden,false);
+  assert.match(app.nodes.get('example-note').textContent,/sent unchanged/);
+  assert.ok(app.nodes.get('prompt').value.length <= 4000);
+  app.nodes.get('prompt').events.input();
+  assert.equal(app.nodes.get('example-note').hidden,true);
 });
 
 

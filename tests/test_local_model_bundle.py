@@ -296,3 +296,29 @@ def test_bundle_round_trip_with_secondary_factual_gate(tmp_path):
     assert (tmp_path/'installed'/MODEL_PREFIX/'safety_hallucination/adapter_model.safetensors').read_bytes()==b'preserved original safety weights'
     assert installed['factual_gate']['alpha']==.2
     assert installed['factual_gate']['path']=='/vol/'+MODEL_PREFIX+'factual_gate.json'
+
+
+def test_package_isolates_selected_adapter_without_changing_tensor_values(tmp_path):
+    torch = pytest.importorskip('torch')
+    safetensors = pytest.importorskip('safetensors.torch')
+    make_bundle(tmp_path)
+    root = tmp_path/'backup'
+    source = root/'runs/misconception_roles_v1/manifest.json'
+    manifest = json.loads(source.read_text())
+    path = root/'source/hallucination/adapter_model.safetensors'
+    values = {'base.layer.lora_A.weight':torch.tensor([[1.,-0.]]),
+              'base.layer.lora_B.weight':torch.tensor([[2.]]),
+              'base.layer.lora_A.safety_hallucination.weight':torch.tensor([[42.]])}
+    safetensors.save_file(values, path)
+    original_bytes = path.read_bytes()
+    manifest['concepts']['hallucination']['adapter_sha256'] = hashlib.sha256(original_bytes).hexdigest()
+    source.write_text(json.dumps(manifest))
+    archive = tmp_path/'isolated.tar.gz'
+    package_model(root, archive)
+    unpack_bundle(archive, tmp_path/'isolated')
+    exported = tmp_path/'isolated'/MODEL_PREFIX/'hallucination/adapter_model.safetensors'
+    loaded = safetensors.load_file(exported)
+    assert set(loaded) == set(values)-{'base.layer.lora_A.safety_hallucination.weight'}
+    for key,value in loaded.items():
+        assert torch.equal(value.view(torch.uint8), values[key].view(torch.uint8))
+    assert path.read_bytes() == original_bytes

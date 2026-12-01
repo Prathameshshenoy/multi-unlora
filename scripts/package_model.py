@@ -6,12 +6,53 @@ import json
 from pathlib import Path
 import sys
 import tarfile
+import tempfile
+import struct
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.local_demo import MODEL_PREFIX, model_prefix, sha256
 
 
+def _isolated_adapter(path, role, scratch):
+    """Remove inactive LoRA entries accidentally included by PEFT name matching.
+
+    PEFT exports can include ``safety_hallucination`` when selecting
+    ``hallucination``. These named entries are not parameters of the selected
+    adapter. Preserve every unqualified tensor and its dtype without conversion.
+    """
+    with path.open('rb') as stream:
+        prefix = stream.read(8)
+        if len(prefix) != 8:
+            return path
+        length = struct.unpack('<Q', prefix)[0]
+        if not 2 <= length <= min(16*1024*1024, path.stat().st_size-8):
+            return path
+        header = json.loads(stream.read(length))
+    aliases = {'hallucination', 'jailbreak', 'safety_hallucination'} - {role}
+    foreign = {key for key in header if any(
+        key.endswith(f'.lora_{matrix}.{alias}.weight')
+        for matrix in ('A', 'B') for alias in aliases)}
+    if not foreign:
+        return path
+    from safetensors import safe_open
+    from safetensors.torch import save_file
+    target = scratch/f'{role}.safetensors'
+    with safe_open(path, framework='pt', device='cpu') as source:
+        selected = {key:source.get_tensor(key) for key in source.keys() if key not in foreign}
+        if not selected:
+            raise ValueError('Adapter export contains no selected tensors')
+        save_file(selected, target, metadata=source.metadata())
+    return target
+
+
 def package_model(backup, output, *, license_files=(), source_manifest=None, model_directory=MODEL_PREFIX):
+    with tempfile.TemporaryDirectory(prefix='multi-unlora-adapters-') as scratch:
+        return _package_model(backup, output, license_files=license_files,
+                              source_manifest=source_manifest, model_directory=model_directory,
+                              scratch=Path(scratch))
+
+
+def _package_model(backup, output, *, license_files, source_manifest, model_directory, scratch):
     backup, output = Path(backup), Path(output)
     original = Path(source_manifest) if source_manifest is not None else backup/'runs/misconception_roles_v1/manifest.json'
     manifest_location = '/vol/'+model_directory+'manifest.json'
@@ -27,6 +68,9 @@ def package_model(backup, output, *, license_files=(), source_manifest=None, mod
             digest = sha256(path)
             if digest != source['concepts'][role][key]:
                 raise ValueError('Source model artifact checksum mismatch')
+            if name == 'adapter_model.safetensors':
+                path = _isolated_adapter(path, role, scratch)
+                digest = sha256(path)
             concepts[role][key] = digest
             files[model_directory+role+'/'+name] = path
     files[model_directory+'repe_vectors.pt'] = backup/Path(source['repe_checkpoint']).relative_to('/vol')
@@ -62,12 +106,16 @@ def package_model(backup, output, *, license_files=(), source_manifest=None, mod
         from inference.runtime import preserved_safety_hall
         spec = preserved_safety_hall(source)
         directory = backup/Path(spec['path']).relative_to('/vol')
+        exported_spec = dict(spec)
         for name,key in [('adapter_model.safetensors','adapter_sha256'),('adapter_config.json','adapter_config_sha256')]:
             path = directory/name
             if sha256(path) != spec[key]:
                 raise ValueError('Preserved safety adapter checksum mismatch')
+            if name == 'adapter_model.safetensors':
+                path = _isolated_adapter(path, 'safety_hallucination', scratch)
+                exported_spec[key] = sha256(path)
             files[model_directory+'safety_hallucination/'+name] = path
-        manifest['safety_hallucination'] = {**spec, 'path':'/vol/'+model_directory+'safety_hallucination'}
+        manifest['safety_hallucination'] = {**exported_spec, 'path':'/vol/'+model_directory+'safety_hallucination'}
     if 'use_kv_cache' in source:
         manifest['use_kv_cache'] = source['use_kv_cache']
     if 'training_corpus' in source:

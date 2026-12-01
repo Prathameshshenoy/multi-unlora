@@ -1,7 +1,7 @@
 {
   "protocol": "multi-unlora-model-download-v1",
-  "name": "Multi-UnLoRA 8B v1.2.0",
-  "url": "https://github.com/Prathameshshenoy/multi-unlora/releases/download/model-v1.2.0/multi-unlora-8b-v1.2.0.tar.gz",
-  "sha256": "a2f0adaa0b83fa6428a0ba7f472c4650c486b040309a80349d75fc8efabc353f",
-  "size_bytes": 466437857
+  "name": "Multi-UnLoRA 8B v1.3.0",
+  "url": "https://github.com/Prathameshshenoy/multi-unlora/releases/download/model-v1.3.0/multi-unlora-8b-v1.3.0.tar.gz",
+  "sha256": "ad43ad6902b245c1f049cce6533dbf9089e7e57672ff90178115247e2a45327e",
+  "size_bytes": 466703074
 }

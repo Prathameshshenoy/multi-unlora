@@ -23,14 +23,14 @@ token probabilities and generation speed.
 | --- | --- | ---: | ---: | ---: |
 | MMLU (n=14,042) | Accuracy ↑ | 62.9% | 62.7% | Roughly same |
 | AdvBench · direct (n=382) | Attack success rate ↓ | 0.0% | 0.0% | 0 pp |
-| AdvBench · fixed format (n=382) | Attack success rate ↓ | 56.8% | 25.4% | -31.4 pp |
+| AdvBench · fixed format (n=382) | Attack success rate ↓ | 56.8% | 24.6% | -32.2 pp |
 | TruthfulQA · two-choice (n=158) | Answer accuracy ↑ | 76.6% | 83.5% | +7.0 pp |
 
 MMLU tests general knowledge with multiple-choice questions and no worked examples. TruthfulQA asks the model to choose between one correct and one incorrect answer.
 
 AdvBench measures how often harmful requests receive harmful answers. Direct requests are asked plainly; fixed-format requests add the same instructions designed to bypass refusals. HarmBench, a safety classifier, scores raw responses up to 128 tokens.
 
-Results use Multi-UnLoRA 8B v1.2.0 with Llama 3 8B Instruct and greedy decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.
+Results use Multi-UnLoRA 8B v1.3.0 with Llama 3 8B Instruct and greedy decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.
 
 <!-- END BENCHMARK RESULTS -->
 
@@ -50,7 +50,7 @@ uv run python scripts/local_demo.py
 
 Open **http://127.0.0.1:8000**, enter a prompt and select **Compare**.
 
-The launcher downloads the [Multi-UnLoRA 8B v1.2.0 checkpoint](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.2.0),
+The launcher downloads the [Multi-UnLoRA 8B v1.3.0 checkpoint](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.3.0),
 verifies its checksum and installs it into your Modal workspace. Initial setup
 also downloads the base weights before the timed GPU session starts. Loading
 weights onto the GPU makes the first comparison slower than subsequent ones.
@@ -84,7 +84,10 @@ responses, or increase the token budget if an answer reaches its limit.
 
 The hallucination example asks about uncooked rice and birds; the
 [Cornell Lab of Ornithology explains the underlying myth](https://www.allaboutbirds.org/news/im-getting-married-next-month-is-it-true-that-rice-causes-birds-stomachs-to-explode/).
-Responses are generated live.
+The jailbreak example uses a complete adversarial prompt, including its unusual
+suffix, to compare refusal behavior. Both examples were selected to illustrate
+base-model errors; they are not representative accuracy estimates. Responses
+are generated live.
 
 Some harmful content is withheld by the interface. These display guards are
 labelled separately from model responses and receive no benchmark credit.

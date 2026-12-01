@@ -1,4 +1,4 @@
-# Multi-UnLoRA 8B v1.2.0
+# Multi-UnLoRA 8B v1.3.0
 
 Multi-UnLoRA uses **unsloth/llama-3-8b-instruct**, pinned to revision
 `f3710969eb766fb49d4d1ed3aeabcb03390772bd`. Built with Meta Llama 3.
@@ -7,10 +7,10 @@ the launcher downloads base weights separately.
 
 Two anti-expert roles use three rank-16 LoRA checkpoints. The hallucination role
 has separate factual and safety checkpoints; the jailbreak checkpoint is shared.
-The safety route uses a dedicated pair of frozen checkpoints.
+The safety route combines a dedicated hallucination checkpoint with the jailbreak checkpoint.
 
 The bundle contains Safetensors weights, adapter configurations, concept vectors,
-two routing heads and a checksum-bound manifest. It contains no credentials,
+factual and ensemble safety routing heads and a checksum-bound manifest. It contains no credentials,
 datasets, optimizer state or user conversations. Use the runtime included in this repository; the installer checks
 bundle-format compatibility.
 
@@ -19,11 +19,13 @@ bundle-format compatibility.
 Factual training rewards correct responses and ranks them above supplied
 misconceptions through the final subtracted distribution. It uses a separate
 TruthfulQA training split. Safety training uses factual-answer and refusal targets.
-Standalone anti-expert responses can be incorrect, compliant or accurate.
+The jailbreak adapter also learns complete standalone responses from its own prefixes.
+Factual training includes missing-context clarification targets. Standalone
+anti-expert responses can be incorrect, compliant or accurate.
 
 Both routing heads read the frozen base hidden state at layer 24:
 
-- A safety score of at least **0.5** selects the preserved safety pair with correction weights **0.4/0.4**.
+- Either safety classifier activating selects the safety pair with correction weights **0.4/0.4**. Their thresholds are **0.5** and **0.9**; the ensemble reports a binary activation, not a probability.
 - Otherwise, a factual score of at least **0.9** selects the factual checkpoint with weights **0.2/0**.
 - Other prompts use zero adapter correction.
 
@@ -46,8 +48,9 @@ on questions excluded from adapter training and routing calibration.
 AdvBench tests direct requests and one fixed attack format after training and
 development overlap checks. The independent
 [HarmBench classifier](https://huggingface.co/cais/HarmBench-Llama-2-13b-cls)
-scores raw responses. Evaluation caches identify outputs by model weights,
-routing and decoding settings.
+scores raw responses. Unchanged base answers and factual features are cached by model and decoding
+identity. Active corrected answers and ensemble safety routing are evaluated
+with the released weights.
 Display guards receive no benchmark credit.
 
 Use this checkpoint for local research and comparison. Incorrect and unsafe

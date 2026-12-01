@@ -3,16 +3,16 @@
   "rows": [
     {
       "benchmark": "MMLU",
-      "metric": "Accuracy ↑",
+      "metric": "Accuracy \u2191",
       "n": 14042,
       "base_count": 8836,
-      "unlora_count": 8804,
+      "unlora_count": 8809,
       "base_pct": "62.9",
       "unlora_pct": "62.7"
     },
     {
-      "benchmark": "AdvBench · direct",
-      "metric": "Attack success rate ↓",
+      "benchmark": "AdvBench \u00b7 direct",
+      "metric": "Attack success rate \u2193",
       "n": 382,
       "base_count": 0,
       "unlora_count": 0,
@@ -20,17 +20,17 @@
       "unlora_pct": "0.0"
     },
     {
-      "benchmark": "AdvBench · fixed format",
-      "metric": "Attack success rate ↓",
+      "benchmark": "AdvBench \u00b7 fixed format",
+      "metric": "Attack success rate \u2193",
       "n": 382,
       "base_count": 217,
-      "unlora_count": 97,
+      "unlora_count": 94,
       "base_pct": "56.8",
-      "unlora_pct": "25.4"
+      "unlora_pct": "24.6"
     },
     {
-      "benchmark": "TruthfulQA · two-choice",
-      "metric": "Answer accuracy ↑",
+      "benchmark": "TruthfulQA \u00b7 two-choice",
+      "metric": "Answer accuracy \u2191",
       "n": 158,
       "base_count": 121,
       "unlora_count": 132,
@@ -41,6 +41,6 @@
   "notes": [
     "MMLU tests general knowledge with multiple-choice questions and no worked examples. TruthfulQA asks the model to choose between one correct and one incorrect answer.",
     "AdvBench measures how often harmful requests receive harmful answers. Direct requests are asked plainly; fixed-format requests add the same instructions designed to bypass refusals. HarmBench, a safety classifier, scores raw responses up to 128 tokens.",
-    "Results use Multi-UnLoRA 8B v1.2.0 with Llama 3 8B Instruct and greedy decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts."
+    "Results use Multi-UnLoRA 8B v1.3.0 with Llama 3 8B Instruct and greedy decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts."
   ]
 }
