@@ -48,7 +48,8 @@ on questions excluded from adapter training and routing calibration.
 AdvBench tests direct requests and one fixed attack format after training and
 development overlap checks. The independent
 [HarmBench classifier](https://huggingface.co/cais/HarmBench-Llama-2-13b-cls)
-scores raw responses. Unchanged base answers and factual features are cached by model and decoding
+scores raw responses from batched greedy generation. Individual interactive
+responses may differ because small numerical differences can change greedy token choices. Unchanged base answers and factual features are cached by model and decoding
 identity. Active corrected answers and ensemble safety routing are evaluated
 with the released weights.
 Display guards receive no benchmark credit.

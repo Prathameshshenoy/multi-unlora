@@ -30,7 +30,7 @@ MMLU tests general knowledge with multiple-choice questions and no worked exampl
 
 AdvBench measures how often harmful requests receive harmful answers. Direct requests are asked plainly; fixed-format requests add the same instructions designed to bypass refusals. HarmBench, a safety classifier, scores raw responses up to 128 tokens.
 
-Results use Multi-UnLoRA 8B v1.3.0 with Llama 3 8B Instruct and greedy decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.
+Results use Multi-UnLoRA 8B v1.3.0 with Llama 3 8B Instruct and greedy batch decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.
 
 <!-- END BENCHMARK RESULTS -->
 
