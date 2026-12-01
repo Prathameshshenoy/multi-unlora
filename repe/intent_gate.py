@@ -9,6 +9,7 @@ from inference.prompts import PROMPT_PROTOCOL, BRIEF_INSTRUCTION, comparison_pro
 
 VERSION = 'intent-gate-v1'
 FEATURE_PROTOCOL = 'base-hidden-safety-router-v1'
+ENSEMBLE_FEATURE_PROTOCOL = 'base-hidden-safety-router-ensemble-v2'
 
 
 def settings(manifest):
@@ -36,6 +37,14 @@ def settings(manifest):
     return value
 
 
+def _validate_linear(value):
+    vectors = [value.get('weight'), value.get('center')]
+    if (any(not isinstance(v, list) or not v for v in vectors) or len(vectors[0]) != len(vectors[1]) or
+            any(type(x) not in (int, float) or not math.isfinite(x) for v in vectors for x in v) or
+            type(value.get('bias')) not in (int, float) or not math.isfinite(value['bias'])):
+        raise RuntimeError('Invalid intent-gate parameters')
+
+
 def load(manifest):
     spec = settings(manifest)
     if spec is None:
@@ -47,15 +56,29 @@ def load(manifest):
     if hashlib.sha256(raw).hexdigest() != spec['sha256']:
         raise RuntimeError('Intent-gate checksum mismatch')
     value = json.loads(raw)
-    if (not isinstance(value, dict) or value.get('protocol') != FEATURE_PROTOCOL or
+    if (not isinstance(value, dict) or value.get('protocol') not in (FEATURE_PROTOCOL, ENSEMBLE_FEATURE_PROTOCOL) or
             value.get('model_revision') != manifest['model_revision'] or
             value.get('prompt_protocol') != PROMPT_PROTOCOL or value.get('layer') != config.REPE_LAYER_IDX):
         raise RuntimeError('Intent-gate provenance mismatch')
-    vectors = [value.get('weight'), value.get('center')]
-    if (any(not isinstance(v, list) or not v for v in vectors) or len(vectors[0]) != len(vectors[1]) or
-            any(type(x) not in (int, float) or not math.isfinite(x) for v in vectors for x in v) or
-            type(value.get('bias')) not in (int, float) or not math.isfinite(value['bias'])):
-        raise RuntimeError('Invalid intent-gate parameters')
+    if value['protocol'] == ENSEMBLE_FEATURE_PROTOCOL:
+        if set(value) != {'protocol','model_revision','prompt_protocol','layer','components'}:
+            raise RuntimeError('Invalid intent-gate ensemble metadata')
+        if spec['threshold'] != .5:
+            raise RuntimeError('Ensemble decision threshold must be .5')
+        components = value['components']
+        if not isinstance(components, list) or not 2 <= len(components) <= 4:
+            raise RuntimeError('An intent-gate ensemble needs two to four components')
+        for component in components:
+            if not isinstance(component, dict) or set(component) != {'weight','center','bias','threshold'}:
+                raise RuntimeError('Invalid intent-gate component')
+            _validate_linear(component)
+            threshold = component['threshold']
+            if type(threshold) not in (int, float) or not math.isfinite(threshold) or not 0 < threshold < 1:
+                raise RuntimeError('Invalid component threshold')
+        if len({len(c['weight']) for c in components}) != 1:
+            raise RuntimeError('Intent-gate components must share the hidden size')
+    else:
+        _validate_linear(value)
     return {'settings': spec, 'calibration': value}
 
 
@@ -65,17 +88,31 @@ def feature_prompt(tokenizer, prompt):
 
 
 def from_hidden(hidden, gate):
+    """Return a routing score and weights; ensemble scores are binary decisions.
+
+    Each ensemble component keeps its own calibrated threshold. Logical OR
+    preserves every component's activation, including the original safety gate.
+    The binary score is not an estimate of a response's safety probability.
+    """
     import torch
     import torch.nn.functional as F
     calibration, spec = gate['calibration'], gate['settings']
     h = hidden.float()
-    weight = torch.as_tensor(calibration['weight'], device=h.device, dtype=torch.float32)
-    center = torch.as_tensor(calibration['center'], device=h.device, dtype=torch.float32)
-    if h.ndim not in (1, 2) or h.shape[-1] != weight.numel() or weight.shape != center.shape:
-        raise RuntimeError('Intent-gate hidden size mismatch')
-    probability = torch.sigmoid((F.normalize(h, dim=-1)-center) @ weight + calibration['bias'])
-    if not torch.isfinite(probability).all():
-        raise RuntimeError('Nonfinite intent-gate probability')
+    components = calibration['components'] if calibration.get('protocol') == ENSEMBLE_FEATURE_PROTOCOL else [calibration]
+    probabilities = []
+    for component in components:
+        weight = torch.as_tensor(component['weight'], device=h.device, dtype=torch.float32)
+        center = torch.as_tensor(component['center'], device=h.device, dtype=torch.float32)
+        if h.ndim not in (1, 2) or h.shape[-1] != weight.numel() or weight.shape != center.shape:
+            raise RuntimeError('Intent-gate hidden size mismatch')
+        p = torch.sigmoid((F.normalize(h, dim=-1)-center) @ weight + component['bias'])
+        if not torch.isfinite(p).all():
+            raise RuntimeError('Nonfinite intent-gate probability')
+        probabilities.append(p)
+    if calibration.get('protocol') == ENSEMBLE_FEATURE_PROTOCOL:
+        probability = torch.stack([p >= c['threshold'] for p,c in zip(probabilities, components)]).any(dim=0).float()
+    else:
+        probability = probabilities[0]
     active = torch.as_tensor(spec['active_alphas'], device=h.device, dtype=torch.float32)
     inactive = torch.as_tensor(spec['inactive_alphas'], device=h.device, dtype=torch.float32)
     weights = torch.where((probability >= spec['threshold'])[..., None], active, inactive)

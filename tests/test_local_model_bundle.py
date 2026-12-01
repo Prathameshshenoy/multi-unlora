@@ -229,7 +229,8 @@ def test_existing_bundle_files_are_verified_without_overwriting(tmp_path,monkeyp
     assert calls==[]
 
 
-def test_bundle_retains_and_validates_intent_gate(tmp_path):
+@pytest.mark.parametrize('ensemble', [False, True])
+def test_bundle_retains_and_validates_intent_gate(tmp_path, ensemble):
     import config
     from inference.prompts import PROMPT_PROTOCOL
     make_bundle(tmp_path)
@@ -239,6 +240,12 @@ def test_bundle_retains_and_validates_intent_gate(tmp_path):
     payload = {'protocol':'base-hidden-safety-router-v1', 'model_revision':manifest['model_revision'],
                'prompt_protocol':PROMPT_PROTOCOL, 'layer':config.REPE_LAYER_IDX,
                'weight':[1., 0.], 'center':[0., 0.], 'bias':0.}
+    if ensemble:
+        from repe.intent_gate import ENSEMBLE_FEATURE_PROTOCOL
+        component = {k:payload[k] for k in ('weight','center','bias')}
+        payload = {k:payload[k] for k in ('model_revision','prompt_protocol','layer')}
+        payload.update(protocol=ENSEMBLE_FEATURE_PROTOCOL,
+                       components=[{**component,'threshold':.5},{**component,'threshold':.9}])
     gate = root/'gate.json'
     gate.write_text(json.dumps(payload))
     manifest['intent_gate'] = {'path':'/vol/gate.json', 'sha256':hashlib.sha256(gate.read_bytes()).hexdigest(),

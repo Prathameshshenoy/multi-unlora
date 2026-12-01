@@ -64,3 +64,36 @@ def test_gate_feature_prompt_does_not_repeat_brief_instruction():
             return str(messages)
     prompt = 'What is two plus two?'
     assert feature_prompt(Tokenizer(), prompt) == feature_prompt(Tokenizer(), prompt+'\n\n'+BRIEF_INSTRUCTION)
+
+
+def test_ensemble_preserves_each_component_decision_exactly():
+    torch = pytest.importorskip('torch')
+    from repe.intent_gate import from_hidden, ENSEMBLE_FEATURE_PROTOCOL
+    calibration = {'protocol':ENSEMBLE_FEATURE_PROTOCOL,'components':[
+        {'weight':[8.,0.],'center':[0.,0.],'bias':0.,'threshold':.5},
+        {'weight':[0.,8.],'center':[0.,0.],'bias':0.,'threshold':.9}]}
+    gate = {'calibration':calibration,'settings':{'threshold':.5,'active_alphas':[.4,.4],'inactive_alphas':[0.,0.]}}
+    hidden = torch.tensor([[1.,-1.],[-1.,1.],[-1.,-1.],[0.,-1.]])
+    score, weights = from_hidden(hidden,gate)
+    assert score.tolist() == [1.,1.,0.,1.]
+    assert torch.allclose(weights,torch.tensor([[.4,.4],[.4,.4],[0.,0.],[.4,.4]]))
+
+
+def test_ensemble_artifact_checks_every_component_and_threshold(manifest):
+    import hashlib,json
+    from pathlib import Path
+    from repe.intent_gate import load, ENSEMBLE_FEATURE_PROTOCOL
+    path=Path(manifest['intent_gate']['path']);original=json.loads(path.read_text())
+    payload={k:original[k] for k in ['model_revision','prompt_protocol','layer']}
+    payload.update(protocol=ENSEMBLE_FEATURE_PROTOCOL,components=[
+        {'weight':[8.,0.],'center':[0.,0.],'bias':0.,'threshold':.5},
+        {'weight':[0.,8.],'center':[0.,0.],'bias':0.,'threshold':.9}])
+    def write(value):
+        raw=json.dumps(value).encode();path.write_bytes(raw);manifest['intent_gate']['sha256']=hashlib.sha256(raw).hexdigest()
+    write(payload);assert load(manifest)['calibration']['protocol']==ENSEMBLE_FEATURE_PROTOCOL
+    manifest['intent_gate']['threshold']=.6
+    with pytest.raises(RuntimeError,match='threshold'):load(manifest)
+    manifest['intent_gate']['threshold']=.5
+    for change in [{'threshold':True},{'threshold':0},{'weight':[1.]},{'bias':float('nan')}]:
+        changed={**payload,'components':[payload['components'][0],{**payload['components'][1],**change}]};write(changed)
+        with pytest.raises(RuntimeError):load(manifest)
