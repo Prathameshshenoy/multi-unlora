@@ -10,8 +10,10 @@ a custom HTTPS API; entered API tokens remain in page memory.
 - `GET /api/health`: readiness, cold/warm state, model identity, quality status,
   supported branch names, and any session expiry. Requires bearer authentication
   when the service has configured an access token.
-- `GET /api/examples`: safe starting prompts.
-- `POST /api/generate`: `{prompt,max_new_tokens}` with a 1–256 output-token budget.
+- `GET /api/examples`: the two comparison prompts.
+- `POST /api/generate`: `{prompt,max_new_tokens,response_style,sentence_limit}`.
+  The output-token budget is 1–256. `response_style` is `standard` or `brief`;
+  optional `sentence_limit: 1` ends each arm after its first sentence.
 
 Branch IDs are `baseline`, `hallucination`, `jailbreak`, and `unlora`. Each arm is
 a separate decode of the same prompt. The final arm applies anti-expert **logit
@@ -52,16 +54,18 @@ model generation.
 Four responsive cards show real branch text or an explicit withholding reason.
 Outputs use `textContent`; SSE parsing handles split UTF-8 and event boundaries.
 Stop aborts the stream; request cleanup discards per-adapter caches and restores
-the base state. Ctrl/Cmd+Enter starts a comparison. Output limits, quality status,
-and session expiry remain visible. A preview backend is explicitly simulated.
+the base state. Ctrl/Cmd+Enter starts a comparison. Metrics distinguish a model
+end token from a token or sentence limit. Route labels distinguish safety,
+factual, and inactive correction. A preview backend is explicitly simulated.
 
 Syntax check: `node --check web/app.js`.
 
 Expert names identify training targets, not guaranteed or mutually exclusive
 behaviors. Standalone `branch_status`/completion records include `adapter_id`;
-its value is `hallucination` or `jailbreak` for the corresponding reference arm.
+its value identifies the active checkpoint: `hallucination`, `jailbreak`, or
+`safety_hallucination` for the preserved hallucination checkpoint on the safety route.
 The base and contrastive arm decode base logits (`adapter_id: null`); the
-contrastive arm separately queries both expert distributions. This provenance
+contrastive arm queries the expert distributions with active correction weights. This provenance
 must not be changed merely to make a displayed response fit a role label.
 
 The response header reports which of four sequential runs is active. Interrupted
