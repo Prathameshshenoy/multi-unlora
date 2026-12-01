@@ -7,6 +7,7 @@ This is a workload ceiling, not an invoice or a provider billing API.
 """
 import argparse
 from datetime import datetime, timezone
+from decimal import Decimal
 import json
 from pathlib import Path
 import sys
@@ -32,16 +33,17 @@ def reserve(stage, *, minutes=15):
         path = state/'budget.json'
         ledger = json.loads(path.read_text()) if path.exists() else {
             'approved_usd':10, 'prior_cpu_preflight_reserve_usd':.5, 'reservations':[]}
-        spent = ledger['prior_cpu_preflight_reserve_usd'] + sum(r['reserved_usd'] for r in ledger['reservations'])
+        spent = sum((Decimal(str(r['reserved_usd'])) for r in ledger['reservations']),
+                    Decimal(str(ledger['prior_cpu_preflight_reserve_usd'])))
         cost = SERVE_RESERVATIONS[minutes] if stage=="serve-local" else RESERVATIONS[stage]
-        if spent+cost > ledger['approved_usd']:
+        if spent+Decimal(str(cost)) > Decimal(str(ledger['approved_usd'])):
             raise RuntimeError(f'Conservative budget ceiling reached: ${spent:.2f} reserved; stage needs ${cost:.2f}')
         ledger['reservations'].append({'stage':stage,'reserved_usd':cost,
             'at':datetime.now(timezone.utc).isoformat()})
         temporary = path.with_suffix('.tmp')
         temporary.write_text(json.dumps(ledger,indent=2))
         temporary.replace(path)
-        print(f'Budget reservation: ${spent+cost:.2f} / ${ledger["approved_usd"]:.2f}',flush=True)
+        print(f'Budget reservation: ${spent+Decimal(str(cost)):.2f} / ${ledger["approved_usd"]:.2f}',flush=True)
 
 
 def dispatch_stage(engine, stage, steps, *, manifest_path=None):
