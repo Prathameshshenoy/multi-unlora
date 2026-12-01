@@ -71,3 +71,14 @@ def test_invalid_response_targets_and_mismatched_vocabularies_are_rejected():
     with pytest.raises(ValueError):
         complete_anti_expert_loss(base, reference, anti, torch.tensor([0, 1]),
                                  standalone[:, :3], torch.tensor([1, 2]))
+
+
+def test_standalone_uses_its_own_longer_response_prefix():
+    base, reference, anti, _ = inputs()
+    standalone = torch.zeros(5, 4, requires_grad=True)
+    target = torch.tensor([2, 2, 1, 0, 3])
+    loss, _ = complete_anti_expert_loss(base, reference, anti, torch.tensor([0, 1]),
+                                       standalone, target)
+    loss.backward()
+    assert standalone.grad.shape == standalone.shape
+    assert (standalone.grad.gather(1, target[:, None]) < 0).all()
