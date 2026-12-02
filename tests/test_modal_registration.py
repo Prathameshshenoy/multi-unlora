@@ -29,3 +29,20 @@ def test_local_rpc_registers_without_creating_a_web_endpoint():
     service = register_local_rpc(time.time()+300, manifest_path='/vol/runs/demo_v1/manifest.json')
     assert service is not None
     assert callable(service.remote_gen)
+
+
+def test_preparation_rpc_only_loads_weights(monkeypatch):
+    import modal_engine
+    class Backend:
+        loaded = False
+        def _load(self): self.loaded = True
+        def metadata(self): return {'model_loaded': self.loaded, 'engine_state': 'warm'}
+        def stream(self, *args, **kwargs): raise AssertionError('Preparation must not generate')
+    backend = Backend()
+    monkeypatch.setattr(modal_engine, '_local_rpc_backend', backend)
+    monkeypatch.setenv('MULTI_UNLORA_DEMO_DEADLINE', str(time.time()+60))
+    monkeypatch.setattr(modal_engine.modal, 'current_function_call_id', lambda: 'test-call')
+    events = list(modal_engine.local_model_rpc_generate(None, 0, None))
+    assert [event for event, _ in events] == ['rpc_started', 'metadata', 'complete']
+    assert events[1][1]['model_loaded'] is True
+    assert events[2][1] == {'warmup': True}

@@ -18,13 +18,13 @@ function harness() {
   }
   for(const [,id] of html.matchAll(/id="([^"]+)"/g))nodes.set(id,node());
   nodes.get('prompt').value='A harmless prompt.';nodes.get('max-tokens').value='64';
-  let generation;const intervals=[];let health={ready:true,backend:'gpu',model:'test',session_expires_at:Date.now()/1000-1};
+  let generation;const intervals=[];const timeouts=[];let health={ready:true,backend:'gpu',model:'test',session_expires_at:Date.now()/1000-1};
   const context=vm.createContext({document:{getElementById:id=>nodes.get(id),createElement:node,querySelectorAll:()=>[]},
     localStorage:{getItem:()=>null,setItem(){}},URL,AbortSignal,AbortController,TextDecoder,Date,performance,
-    setInterval:(fn)=>{intervals.push(fn);return intervals.length;},clearInterval(){},setTimeout,clearTimeout,
+    setInterval:(fn)=>{intervals.push(fn);return intervals.length;},clearInterval(){},setTimeout:(fn,delay)=>delay===2000?(timeouts.push(fn),timeouts.length):setTimeout(fn,delay),clearTimeout,
     fetch:async url=>url.endsWith('/api/generate')?generation:({ok:true,json:async()=>url.endsWith('/api/health')?health:{examples:[{title:'Old example',prompt:'Old prompt'}]}})});
   vm.runInContext(script,context);
-  return {nodes,intervals,context,setHealth:value=>{health=value;},setGeneration:value=>{generation=value;}};
+  return {nodes,intervals,timeouts,context,setHealth:value=>{health=value;},setGeneration:value=>{generation=value;}};
 }
 const flush=()=>new Promise(setImmediate);
 
@@ -112,4 +112,18 @@ test('a naturally ended short expert output is not shown as truncation',async()=
   vm.runInContext(`metrics('jailbreak',{tokens:4,wall_time_s:.4,finish_reason:'eos'})`,app.context);
   assert.match(app.nodes.get('jailbreak-metrics').textContent,/Model ended response/);
   assert.doesNotMatch(app.nodes.get('jailbreak-metrics').textContent,/limit reached/);
+});
+
+
+test('model preparation reconnects automatically and enables comparison when ready',async()=>{
+  const app=harness();await flush();
+  app.setHealth({ready:false,backend:'modal',engine_state:'warming',detail:'Loading model…',session_expires_at:null});
+  await app.nodes.get('connect-button').events.click();
+  assert.equal(app.nodes.get('run-button').disabled,true);
+  assert.equal(app.nodes.get('connection-status').textContent,'Loading model');
+  assert.equal(app.timeouts.length,1);
+  app.setHealth({ready:true,backend:'modal',engine_state:'warm',model_loaded:true,session_expires_at:null});
+  app.timeouts.shift()();await flush();
+  assert.equal(app.nodes.get('run-button').disabled,false);
+  assert.equal(app.nodes.get('connection-status').textContent,'Model ready');
 });

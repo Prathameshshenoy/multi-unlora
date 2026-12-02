@@ -437,12 +437,24 @@ class ModalBackend:
         self.stream_remote, self.cancel_remote = stream_remote, cancel_remote
         self._metadata = {'model':config.BASE_MODEL_NAME, 'adapter_set':'selected',
                           'model_loaded':False, 'engine_state':'cold'}
+        self._warming = False
 
     def health(self):
+        if self._warming:
+            return False, 'Preparing the GPU and loading the model…'
         return True, 'Connected to your Modal workspace. The first comparison loads the GPU model.'
 
     def metadata(self):
-        return dict(self._metadata)
+        return {**self._metadata, **({'engine_state':'warming'} if self._warming else {})}
+
+    def prepare(self, cancelled):
+        """Load weights within the timed session without generating an answer."""
+        self._warming = True
+        try:
+            for _ in self.stream(None, 0, cancelled):
+                pass
+        finally:
+            self._warming = False
 
     def stream(self, prompt, max_new_tokens, cancelled, *, sentence_limit=None):
         done = threading.Event()

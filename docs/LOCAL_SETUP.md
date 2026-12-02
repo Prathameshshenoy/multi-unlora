@@ -69,7 +69,9 @@ uv run python scripts/local_demo.py --minutes 5
 ```
 
 Open http://127.0.0.1:8000. The terminal must stay open during your session.
-The first model request loads the cached weights onto the GPU.
+The session preloads cached weights onto the GPU without generating a response.
+The page checks readiness automatically and enables Compare when loading finishes.
+Preparation uses the same timed session and reservation as inference.
 The service can use an L40S or A100 GPU, depending on availability. The interface
 separates waiting for a GPU from loading the model. The loaded worker stays warm
 within your timed session to avoid reloading after a short pause; idle GPU time

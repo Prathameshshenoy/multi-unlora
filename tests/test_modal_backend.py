@@ -82,3 +82,34 @@ def test_cold_start_distinguishes_gpu_allocation_from_model_loading(monkeypatch)
     assert ready['gpu_wait_seconds'] == 500.0
     assert ready['model_load_seconds'] == 10.0
     assert 'private' not in str(events)
+
+
+def test_preparation_loads_model_without_generating_a_prompt():
+    seen = []
+    backend = None
+    def remote(prompt, count, limit):
+        assert backend.health()[0] is False
+        assert backend.metadata()['engine_state'] == 'warming'
+        seen.append((prompt, count, limit))
+        yield 'rpc_started', {'call_id': 'warm-call'}
+        yield 'metadata', {'model_loaded': True, 'engine_state': 'warm', 'simulated': False}
+        yield 'complete', {'warmup': True}
+    backend = ModalBackend(remote, lambda call: None)
+    backend.prepare(threading.Event())
+    assert seen == [(None, 0, None)]
+    assert backend.health()[0] is True
+    assert backend.metadata()['model_loaded'] is True
+
+
+def test_cancelled_preparation_cleans_up_and_allows_retry():
+    cancel = threading.Event()
+    stopped = []
+    def remote(*args):
+        yield 'rpc_started', {'call_id': 'warm-call'}
+        cancel.set()
+        yield 'metadata', {'model_loaded': True}
+    backend = ModalBackend(remote, stopped.append)
+    backend.prepare(cancel)
+    assert stopped == ['warm-call']
+    assert backend.metadata()['model_loaded'] is False
+    assert backend.metadata()['engine_state'] != 'warming'

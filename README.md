@@ -52,8 +52,9 @@ Open **http://127.0.0.1:8000**, enter a prompt and select **Compare**.
 
 The launcher downloads the [Multi-UnLoRA 8B v1.3.0 checkpoint](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.3.0),
 verifies its checksum and installs it into your Modal workspace. Initial setup
-also downloads the base weights before the timed GPU session starts. Loading
-weights onto the GPU makes the first comparison slower than subsequent ones.
+also downloads the base weights before the timed GPU session starts. The session
+then loads the model onto the GPU automatically. The page enables Compare when
+the model is ready.
 
 The website is accessible on localhost. Modal credentials stay in the server
 process. See [local setup](docs/LOCAL_SETUP.md) for installation options and

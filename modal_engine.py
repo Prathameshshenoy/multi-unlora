@@ -152,6 +152,11 @@ def local_model_rpc_generate(prompt, max_new_tokens, sentence_limit):
     if _local_rpc_backend is None:
         _local_rpc_backend = GPUBackend()
     backend = _local_rpc_backend
+    if prompt is None:
+        backend._load()
+        yield 'metadata', {**backend.metadata(), 'simulated':False}
+        yield 'complete', {'warmup':True}
+        return
     if os.environ.get('MULTI_UNLORA_SPECIFICITY_DIAGNOSTIC') == '1' and not _local_rpc_diagnosed:
         from evaluation.specificity import run_specificity
         backend._load()

@@ -156,10 +156,15 @@ def main():
             timer = threading.Timer(max(0,deadline-time.time()),lambda:setattr(server,'should_exit',True))
             timer.daemon = True
             timer.start()
+            preparation_cancelled = threading.Event()
+            preparation = threading.Thread(target=api.state.backend.prepare,
+                args=(preparation_cancelled,), daemon=True)
+            preparation.start()
             print(f'Real inference at http://127.0.0.1:8000 ({args.minutes}-minute budgeted session)',flush=True)
             try:
                 server.run()
             finally:
+                preparation_cancelled.set()
                 timer.cancel()
             return
         result = dispatch_stage(modal_engine,args.stage,args.steps,manifest_path=args.manifest)
