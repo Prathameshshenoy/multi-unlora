@@ -127,3 +127,26 @@ test('model preparation reconnects automatically and enables comparison when rea
   assert.equal(app.nodes.get('run-button').disabled,false);
   assert.equal(app.nodes.get('connection-status').textContent,'Model ready');
 });
+
+
+test('an expired preparation shows session ended and stops polling',async()=>{
+  const app=harness();await flush();
+  app.setHealth({ready:false,backend:'modal',status:'expired',engine_state:'warming',session_expires_at:null});
+  await app.nodes.get('connect-button').events.click();
+  assert.equal(app.nodes.get('connection-status').textContent,'Session ended');
+  assert.equal(app.timeouts.length,0);
+});
+
+
+test('preparation polling waits for Connect after connection settings are edited',async()=>{
+  for(const [field,value] of [['api-url','https://other.example'],['api-token','new-token']]){
+    const app=harness();await flush();
+    app.setHealth({ready:false,backend:'modal',engine_state:'warming',session_expires_at:null});
+    await app.nodes.get('connect-button').events.click();
+    app.nodes.get(field).value=value;
+    app.setHealth({ready:true,backend:'modal',model_loaded:true,session_expires_at:null});
+    app.timeouts.shift()();await flush();
+    assert.equal(app.nodes.get('connection-status').textContent,'Loading model');
+    assert.equal(app.nodes.get('run-button').disabled,true);
+  }
+});

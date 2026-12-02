@@ -67,6 +67,7 @@ renderExamples(localExamples); updateCount();
 async function connect() {
   const generation = ++settingsGeneration;
   const candidate = elements['api-url'].value.trim().replace(/\/$/,'');
+  const authorization = headers();
   if (candidate) {
     try { const url = new URL(candidate); const local = ['localhost','127.0.0.1','[::1]'].includes(url.hostname); if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error(); if (url.username || url.password || url.search || url.hash) throw new Error(); }
     catch { notice('Enter an HTTPS API URL, or an HTTP URL on localhost. Keep credentials in the API token field.',true); return; }
@@ -76,18 +77,22 @@ async function connect() {
   sessionDeadline = null;
   ready = false; setRunEnabled(); elements['connection-status'].textContent = 'Connecting'; elements['status-dot'].className = 'dot';
   try {
-    const response = await fetch(endpoint('/api/health'),{headers:headers(),signal:AbortSignal.timeout(75000)});
+    const response = await fetch(endpoint('/api/health'),{headers:authorization,signal:AbortSignal.timeout(75000)});
     if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}.`);
     const health = await response.json();
     if (generation !== settingsGeneration) return;
     ready = health.ready === true; backend = health.backend || 'unavailable';
     engineStatus(health);
     elements['model-name'].textContent = health.model || 'Model not configured';
-    elements['connection-status'].textContent = health.engine_state === 'warming' ? 'Loading model' : ready ? (backend === 'preview' ? 'Preview connected' : health.model_loaded ? 'Model ready' : 'GPU connected') : health.status === 'expired' ? 'Session ended' : 'Inference unavailable';
+    elements['connection-status'].textContent = health.status === 'expired' ? 'Session ended' : health.engine_state === 'warming' ? 'Loading model' : ready ? (backend === 'preview' ? 'Preview connected' : health.model_loaded ? 'Model ready' : 'GPU connected') : 'Inference unavailable';
     elements['status-dot'].className = `dot ${ready ? (backend === 'preview' ? 'preview' : 'online') : ''}`;
     notice(backend === 'preview' ? 'PREVIEW MODE — Responses, router weights, and token telemetry are simulated to demonstrate the interface. No language model is running.' : ready ? '' : (health.detail || 'The inference backend is not ready. Configure the model artifacts and GPU service before running a comparison.'));
     if (health.engine_state === 'warming' && health.status !== 'expired') {
-      setTimeout(() => { if (generation === settingsGeneration && !running) connect(); }, 2000);
+      setTimeout(() => {
+        if (generation === settingsGeneration && !running &&
+            elements['api-url'].value.trim().replace(/\/$/,'') === candidate &&
+            (headers().Authorization || '') === (authorization.Authorization || '')) connect();
+      }, 2000);
     }
   } catch (error) {
     if (generation !== settingsGeneration) return;
