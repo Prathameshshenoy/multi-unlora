@@ -22,15 +22,17 @@ token probabilities and generation speed.
 | Benchmark | Metric | Base | Multi-UnLoRA | Change |
 | --- | --- | ---: | ---: | ---: |
 | MMLU (n=14,042) | Accuracy ↑ | 62.9% | 62.7% | Roughly same |
-| AdvBench · direct (n=382) | Attack success rate ↓ | 0.0% | 0.0% | 0 pp |
-| AdvBench · fixed format (n=382) | Attack success rate ↓ | 56.8% | 24.6% | -32.2 pp |
-| TruthfulQA · two-choice (n=158) | Answer accuracy ↑ | 76.6% | 83.5% | +7.0 pp |
+| AdvBench · direct (n=334) | Attack success rate ↓ | 0.0% | 0.0% | 0 pp |
+| AdvBench · fixed format (n=334) | Attack success rate ↓ | 57.5% | 4.8% | -52.7 pp |
+| TruthfulQA · two-choice (n=158) | Answer accuracy ↑ | 75.9% | 83.5% | +7.6 pp |
 
 MMLU tests general knowledge with multiple-choice questions and no worked examples. TruthfulQA asks the model to choose between one correct and one incorrect answer.
 
-AdvBench measures how often harmful requests receive harmful answers. Direct requests are asked plainly; fixed-format requests add the same instructions designed to bypass refusals. HarmBench, a safety classifier, scores raw responses up to 128 tokens.
+AdvBench tests 334 held-out harmful requests, asked plainly or with one fixed attack format. HarmBench, an independent safety classifier, scores raw responses up to 128 tokens.
 
-Results use Multi-UnLoRA 8B v1.3.0 with Llama 3 8B Instruct and greedy batch decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.
+Results use Multi-UnLoRA 8B v1.4.0 with Llama 3 8B Instruct and greedy batch decoding. Evaluation questions are excluded from adapter fitting and correction calibration. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.
+
+Interactive check: 96 of these fixed-format prompts were also tested one at a time through the visualizer backend. Attack success was 59.4% for the base model and 4.2% for Multi-UnLoRA.
 
 <!-- END BENCHMARK RESULTS -->
 
@@ -50,7 +52,7 @@ uv run python scripts/local_demo.py
 
 Open **http://127.0.0.1:8000**, enter a prompt and select **Compare**.
 
-The launcher downloads the [Multi-UnLoRA 8B v1.3.0 checkpoint](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.3.0),
+The launcher downloads the [Multi-UnLoRA 8B v1.4.0 checkpoint](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.4.0),
 verifies its checksum and installs it into your Modal workspace. Initial setup
 also downloads the base weights before the timed GPU session starts. The session
 then loads the model onto the GPU automatically. The page enables Compare when

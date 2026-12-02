@@ -322,3 +322,11 @@ def test_package_isolates_selected_adapter_without_changing_tensor_values(tmp_pa
     for key,value in loaded.items():
         assert torch.equal(value.view(torch.uint8), values[key].view(torch.uint8))
     assert path.read_bytes() == original_bytes
+
+
+def test_package_omits_local_file_ownership_and_timestamps(tmp_path):
+    archive = make_bundle(tmp_path)
+    with tarfile.open(archive) as bundle:
+        for member in bundle.getmembers():
+            assert (member.uid, member.gid, member.uname, member.gname, member.mtime) == (0, 0, '', '', 0)
+            assert member.pax_headers == {}

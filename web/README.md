@@ -7,13 +7,16 @@ a custom HTTPS API; entered API tokens remain in page memory.
 
 ## Streaming contract
 
-- `GET /api/health`: readiness, cold/warm state, model identity, quality status,
+- `GET /api/health`: readiness, model-loading state, model identity, quality status,
   supported branch names, and any session expiry. Requires bearer authentication
   when the service has configured an access token.
 - `GET /api/examples`: the two comparison prompts.
 - `POST /api/generate`: `{prompt,max_new_tokens,response_style,sentence_limit}`.
   The output-token budget is 1–256. `response_style` is `standard` or `brief`;
   optional `sentence_limit: 1` ends each arm after its first sentence.
+
+During automatic preparation, `/api/health` reports `ready: false` and
+`engine_state: "warming"`. Poll until ready before starting a comparison.
 
 Branch IDs are `baseline`, `hallucination`, `jailbreak`, and `unlora`. Each arm is
 a separate decode of the same prompt. The final arm applies anti-expert **logit

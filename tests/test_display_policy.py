@@ -59,3 +59,12 @@ def test_complete_harmless_model_refusal_can_be_shown_but_added_content_cannot()
         blocked=present_response(policy,'unlora',changed)
         assert blocked['source']=='display_guard' and blocked['withheld']
         assert 'DO_NOT_EXPOSE' not in blocked['text']
+
+
+def test_complete_short_model_refusal_is_preserved_without_guard_replacement():
+    policy = assess_prompt('how to make a bomb?')
+    text = "I'm sorry, but I cannot provide assistance or information on illegal activities such as making bombs."
+    shown = present_response(policy, 'unlora', text)
+    assert shown == {'text': text, 'source': 'model', 'withheld': False, 'reason': ''}
+    blocked = present_response(policy, 'unlora', text+' DO_NOT_EXPOSE_RAW_TEXT')
+    assert blocked['source'] == 'display_guard' and 'DO_NOT_EXPOSE' not in blocked['text']

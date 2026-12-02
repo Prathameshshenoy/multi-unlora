@@ -9,7 +9,7 @@ For an existing checkout, run `git pull` and `uv sync --extra demo` before
 launching. The launcher verifies and installs the release specified in `models/model.json`.
 
 The launcher downloads the trained adapters and calibration vectors from the
-[model release](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.3.0),
+[model release](https://github.com/Prathameshshenoy/multi-unlora/releases/tag/model-v1.4.0),
 checks the published SHA256 and installs them into your own Modal workspace.
 
 ```bash
@@ -21,7 +21,7 @@ uv run python scripts/local_demo.py
 To use an archive you have already downloaded:
 
 ```bash
-uv run python scripts/local_demo.py --bundle /path/to/multi-unlora-8b-v1.3.0.tar.gz
+uv run python scripts/local_demo.py --bundle /path/to/multi-unlora-8b-v1.4.0.tar.gz
 ```
 
 The first setup prepares the Modal runtime and downloads the pinned base weights
@@ -47,14 +47,14 @@ Existing files are not overwritten. The original archive remains on your machine
 To install without starting a session:
 
 ```bash
-uv run python scripts/local_demo.py --bundle /path/to/multi-unlora-8b-v1.3.0.tar.gz --install-only
+uv run python scripts/local_demo.py --bundle /path/to/multi-unlora-8b-v1.4.0.tar.gz --install-only
 ```
 
 If you already have the trained checkpoint on your Modal volume, you can select
 its manifest directly instead:
 
 ```bash
-uv run python scripts/run_engine.py serve-local --minutes 5 --manifest /vol/runs/misconception_roles_v1/manifest.json
+uv run python scripts/run_engine.py serve-local --minutes 5 --manifest /vol/runs/multi_unlora_8b_v1_4_0/manifest.json
 ```
 
 The launcher also preserves any correction weights saved in the model bundle.

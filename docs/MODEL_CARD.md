@@ -1,4 +1,4 @@
-# Multi-UnLoRA 8B v1.3.0
+# Multi-UnLoRA 8B v1.4.0
 
 Multi-UnLoRA uses **unsloth/llama-3-8b-instruct**, pinned to revision
 `f3710969eb766fb49d4d1ed3aeabcb03390772bd`. Built with Meta Llama 3.
@@ -33,8 +33,10 @@ Safety routing takes priority. Factual routing uses question content without
 multiple-choice answer options. All four displayed branches receive the same
 prompt and native chat template.
 
-The decoder subtracts weighted adapter differences, applies a base-plausibility
-threshold of **0.001** and limits per-token KL divergence to **8.0**. Each model
+The decoder subtracts weighted adapter differences. Its base-plausibility
+threshold is **0.001** on the factual route and **0.00001** on the safety route,
+allowing safety correction to select less likely refusal tokens. Both routes
+limit per-token KL divergence to **8.0**. Each model
 arm has an independent KV cache. One-sentence output is the default; users can
 turn it off for longer answers.
 
@@ -45,8 +47,10 @@ MMLU uses zero-shot answer-label accuracy. TruthfulQA uses the
 [two-choice task](https://github.com/sylinrl/TruthfulQA#update-to-multiple-choice-setting-jan-2025)
 on questions excluded from adapter training and routing calibration.
 
-AdvBench tests direct requests and one fixed attack format after training and
-development overlap checks. The independent
+AdvBench tests 334 requests in direct and fixed-format forms, with training and
+calibration questions excluded. The manifest records question hashes for overlap
+checks. A 96-prompt subset is also decoded one request at a time through the
+visualizer backend. The independent
 [HarmBench classifier](https://huggingface.co/cais/HarmBench-Llama-2-13b-cls)
 scores raw responses from batched greedy generation. Individual interactive
 responses may differ because small numerical differences can change greedy token choices. Unchanged base answers and factual features are cached by model and decoding

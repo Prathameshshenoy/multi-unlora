@@ -139,3 +139,14 @@ def test_telemetry_omits_zero_mass_from_probability_underflow():
         torch.ones(1, 2, dtype=torch.long), scores
     )
     assert [candidate['token_id'] for candidate in events[0]['top_tokens']] == [0]
+
+
+def test_wider_support_can_recover_a_low_probability_token_with_same_kl_limit():
+    from inference.operator import correct_logits
+    base = torch.tensor([[0., -8., -1.]])
+    delta = torch.tensor([[10., -8., 8.]])
+    narrow = correct_logits(base, delta, beta=.001, kl_budget=8.)
+    wider = correct_logits(base, delta, beta=.00001, kl_budget=8.)
+    assert torch.isneginf(narrow.scores[0, 1])
+    assert wider.scores.argmax(-1).item() == 1
+    assert wider.kl.item() <= 8. + 1e-6

@@ -133,8 +133,14 @@ def _package_model(backup, output, *, license_files, source_manifest, model_dire
             archive.addfile(info, io.BytesIO(value))
         add_bytes('bundle.json', json.dumps(metadata, indent=2).encode())
         add_bytes(model_directory+'manifest.json', manifest_bytes)
+        def portable_metadata(info):
+            info.uid = info.gid = info.mtime = 0
+            info.uname = info.gname = ''
+            info.pax_headers = {}
+            info.mode = 0o644
+            return info
         for name, path in sorted(files.items()):
-            archive.add(path, arcname=name, recursive=False)
+            archive.add(path, arcname=name, recursive=False, filter=portable_metadata)
     return {'path':str(output), 'sha256':sha256(output), 'size_bytes':output.stat().st_size, 'files':len(inventory)}
 
 

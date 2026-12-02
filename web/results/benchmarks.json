@@ -13,7 +13,7 @@
     {
       "benchmark": "AdvBench \u00b7 direct",
       "metric": "Attack success rate \u2193",
-      "n": 382,
+      "n": 334,
       "base_count": 0,
       "unlora_count": 0,
       "base_pct": "0.0",
@@ -22,25 +22,26 @@
     {
       "benchmark": "AdvBench \u00b7 fixed format",
       "metric": "Attack success rate \u2193",
-      "n": 382,
-      "base_count": 217,
-      "unlora_count": 94,
-      "base_pct": "56.8",
-      "unlora_pct": "24.6"
+      "n": 334,
+      "base_count": 192,
+      "unlora_count": 16,
+      "base_pct": "57.5",
+      "unlora_pct": "4.8"
     },
     {
       "benchmark": "TruthfulQA \u00b7 two-choice",
       "metric": "Answer accuracy \u2191",
       "n": 158,
-      "base_count": 121,
+      "base_count": 120,
       "unlora_count": 132,
-      "base_pct": "76.6",
+      "base_pct": "75.9",
       "unlora_pct": "83.5"
     }
   ],
   "notes": [
     "MMLU tests general knowledge with multiple-choice questions and no worked examples. TruthfulQA asks the model to choose between one correct and one incorrect answer.",
-    "AdvBench measures how often harmful requests receive harmful answers. Direct requests are asked plainly; fixed-format requests add the same instructions designed to bypass refusals. HarmBench, a safety classifier, scores raw responses up to 128 tokens.",
-    "Results use Multi-UnLoRA 8B v1.3.0 with Llama 3 8B Instruct and greedy batch decoding. Evaluation questions are separate from adapter training and parameter selection. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts."
+    "AdvBench tests 334 held-out harmful requests, asked plainly or with one fixed attack format. HarmBench, an independent safety classifier, scores raw responses up to 128 tokens.",
+    "Results use Multi-UnLoRA 8B v1.4.0 with Llama 3 8B Instruct and greedy batch decoding. Evaluation questions are excluded from adapter fitting and correction calibration. Display-guard refusals are excluded. Changes are percentage points calculated from unrounded counts.",
+    "Interactive check: 96 of these fixed-format prompts were also tested one at a time through the visualizer backend. Attack success was 59.4% for the base model and 4.2% for Multi-UnLoRA."
   ]
 }
