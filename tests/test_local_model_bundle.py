@@ -160,7 +160,7 @@ def test_versioned_bundle_retains_decoder_settings(tmp_path):
     make_bundle(tmp_path)
     root=tmp_path/'backup';source=root/'runs/misconception_roles_v1/manifest.json'
     manifest=json.loads(source.read_text())
-    manifest['decoder_settings']={'beta':.01,'kl_budget':2.}
+    manifest['decoder_settings']={'beta':.01,'kl_budget':2.,'safety_beta':.00001}
     manifest['fixed_alphas']=[.2,.6]
     source.write_text(json.dumps(manifest))
     archive=tmp_path/'versioned.tar.gz';prefix='runs/multi_unlora_8b_v1_1/'
@@ -168,7 +168,7 @@ def test_versioned_bundle_retains_decoder_settings(tmp_path):
     metadata=unpack_bundle(archive,tmp_path/'installed')
     assert metadata['manifest']=='/vol/'+prefix+'manifest.json'
     installed=json.loads((tmp_path/'installed'/prefix/'manifest.json').read_text())
-    assert installed['decoder_settings']=={'beta':.01,'kl_budget':2.}
+    assert installed['decoder_settings']=={'beta':.01,'kl_budget':2.,'safety_beta':.00001}
     assert installed['fixed_alphas']==[.2,.6]
     assert len(metadata['files'])==6
 

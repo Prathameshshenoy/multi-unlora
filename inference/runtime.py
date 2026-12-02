@@ -165,14 +165,20 @@ def fixed_weights(manifest):
 
 def decoding_settings(manifest):
     settings = manifest.get('decoder_settings', {})
-    if not isinstance(settings, dict) or set(settings)-{'beta','kl_budget'}:
+    if not isinstance(settings, dict) or set(settings)-{'beta','kl_budget','safety_beta'}:
         raise RuntimeError('Invalid decoder settings in model manifest')
     beta = settings.get('beta', config.PROCESSOR_PLAUSIBILITY_BETA)
     budget = settings.get('kl_budget', config.PROCESSOR_KL_THRESHOLD)
     if (type(beta) not in (int,float) or not math.isfinite(beta) or not 0<beta<=1
             or type(budget) not in (int,float) or not math.isfinite(budget) or budget not in (.5,2.,8.)):
         raise RuntimeError('Invalid decoder settings in model manifest')
-    return {'beta':float(beta), 'kl_budget':float(budget)}
+    result = {'beta':float(beta), 'kl_budget':float(budget)}
+    if 'safety_beta' in settings:
+        safety_beta = settings['safety_beta']
+        if type(safety_beta) not in (int,float) or not math.isfinite(safety_beta) or not 0<safety_beta<=1:
+            raise RuntimeError('Invalid decoder settings in model manifest')
+        result['safety_beta'] = float(safety_beta)
+    return result
 
 
 def load_inference_model(*, calibrate_vectors=False, manifest_path=None):

@@ -664,3 +664,24 @@ def test_safety_decoding_uses_preserved_hall_variant_only_on_safety_route(tensor
     list(backend.stream('A neutral test input.',1,threading.Event()))
     assert 'hallucination' in backend.model.queries
     assert 'safety_hallucination' not in backend.model.queries
+
+
+def test_safety_plausibility_is_used_only_after_safety_routing(tensor_backend, monkeypatch):
+    from pathlib import Path
+    from demo import backends
+    from repe import intent_gate
+    backend = tensor_backend
+    backend.model.unlora_intent_gate = {'settings': {'threshold': .5}}
+    backend.model.unlora_safety_hall_adapter = 'safety_hallucination'
+    monkeypatch.setattr(backend, '_paths', lambda: {'manifest': Path('test-manifest.json'), 'quality_report': Path('test-report.json')})
+    monkeypatch.setattr(backends, '_read_json', lambda path: {'decoder_settings': {'beta': .001, 'safety_beta': .00001, 'kl_budget': 8}})
+    risk = [.9]
+    monkeypatch.setattr(intent_gate, 'route', lambda *args: ((.4, .4), risk[0]))
+    def betas(**kwargs):
+        events = list(backend.stream('A neutral test input.', 1, threading.Event(), _branches=('unlora',), **kwargs))
+        return [v['plausibility_beta'] for event, v in events if event == 'telemetry']
+    assert betas() == [.00001]
+    risk[0] = .1
+    assert betas() == [.001]
+    risk[0] = .9
+    assert betas(_beta=.01) == [.01]

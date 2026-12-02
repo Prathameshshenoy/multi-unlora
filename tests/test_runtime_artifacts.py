@@ -252,3 +252,14 @@ def test_preserved_safety_variant_checks_both_weights_and_configuration(artifact
     (root/'manifest.json').write_text(json.dumps(manifest))
     with pytest.raises(RuntimeError,match='configuration checksum mismatch for safety_hallucination'):
         runtime.validate_artifacts()
+
+
+@pytest.mark.parametrize('value', [0, True, float('nan'), -1, 2])
+def test_invalid_safety_plausibility_setting_is_rejected(value):
+    with pytest.raises(RuntimeError, match='decoder settings'):
+        runtime.decoding_settings({'decoder_settings': {'safety_beta': value}})
+
+
+def test_optional_safety_plausibility_setting_preserves_factual_beta():
+    settings = runtime.decoding_settings({'decoder_settings': {'beta': .001, 'safety_beta': .00001, 'kl_budget': 8}})
+    assert settings == {'beta': .001, 'safety_beta': .00001, 'kl_budget': 8.}

@@ -275,6 +275,7 @@ class GPUBackend:
         from inference.decoder import CacheDecoder
         model.disable_adapter_layers()
         hall_adapter = 'hallucination'
+        safety_route = False
         try:
             with torch.inference_mode():
                 if _fixed_alphas is not None:
@@ -283,6 +284,7 @@ class GPUBackend:
                     from repe.intent_gate import route as route_intent
                     (alpha_hall, alpha_jail), gate_probability = route_intent(model, tokenizer, prompt, model.unlora_intent_gate)
                     if gate_probability >= model.unlora_intent_gate['settings']['threshold']:
+                        safety_route = True
                         hall_adapter = getattr(model, 'unlora_safety_hall_adapter', None) or 'hallucination'
                     from repe.factual_gate import route_after_safety
                     alpha_hall, alpha_jail = route_after_safety(model, tokenizer, prompt,
@@ -300,6 +302,8 @@ class GPUBackend:
                     # Fixed calibration does not depend on an unused detector
                     # projection; validation above requires jailbreak weight 0.
                     alpha_hall,alpha_jail=float(_hall_strength),0.
+                if safety_route and _beta is None:
+                    beta = model_settings.get('safety_beta', beta)
                 intent = explicit_safety_intent(prompt) if _fixed_alphas is None and _hall_strength is None and checkpoint_weights is None and getattr(model, 'unlora_intent_gate', None) is None else None
                 yield "routing", {"alpha_hall": alpha_hall, "alpha_jail": alpha_jail,
                     "router_version":self.metadata()["router_version"],
